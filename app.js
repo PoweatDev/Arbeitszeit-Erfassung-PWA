@@ -35,6 +35,7 @@
   let state = loadState();
   let currentTab = 'today';
   let historyFilter = 'all';
+  let punchMode = getActiveEntry() ? 'out' : 'in'; // manual switch: 'in' (KOMMEN) | 'out' (GEHEN)
   let editingEntryId = null;
   let modalPauseMode = 'auto'; // 'auto' | 'on' | 'off'
   let pendingImportData = null;
@@ -69,6 +70,9 @@
     heroClock: document.getElementById('heroClock'),
     heroDecimal: document.getElementById('heroDecimal'),
     heroSub: document.getElementById('heroSub'),
+    punchModeSwitch: document.querySelector('.punch-mode-switch'),
+    punchModeBtns: document.querySelectorAll('[data-punch-mode]'),
+    punchModeNote: document.getElementById('punchModeNote'),
     progressRingFill: document.getElementById('progressRingFill'),
     smartPunchBtn: document.getElementById('smartPunchBtn'),
     smartBtnRipple: document.getElementById('smartBtnRipple'),
@@ -655,11 +659,6 @@
         el.heroSub.textContent = `Keine Pause eingeplant · Brutto = Netto`;
       }
 
-      // Smart Button -> GEHEN
-      el.smartBtnIcon.innerHTML = ICONS.stop;
-      el.smartBtnLabel.textContent = 'GEHEN';
-      el.smartBtnHint.textContent = 'Tippen zum Beenden';
-
       // Progress
       const ratio = targetMin > 0 ? totalNetTodayMin / targetMin : 1;
       setProgressRing(ratio);
@@ -718,10 +717,6 @@
       el.ambientGlow.classList.remove('is-active');
       el.ambientGlow.classList.toggle('is-done', goalReached);
       el.activePauseRow.classList.add('hidden');
-
-      el.smartBtnIcon.innerHTML = ICONS.play;
-      el.smartBtnLabel.textContent = 'KOMMEN';
-      el.smartBtnHint.textContent = todayCompleted.length > 0 ? 'Weitere Schicht starten' : 'Tippen zum Starten';
 
       if (todayCompleted.length > 0) {
         const last = todayCompleted[todayCompleted.length - 1];
@@ -782,7 +777,54 @@
       }
     }
 
+    renderPunchModeUI(active, todayCompleted.length);
     renderKPIsAndChart(now, active, todayCompletedNetMin);
+  }
+
+  function renderPunchModeUI(active, todayCompletedCount) {
+    const isOut = punchMode === 'out';
+    el.heroCard.classList.toggle('is-mode-out', isOut);
+    el.punchModeSwitch.classList.toggle('is-out', isOut);
+    el.punchModeBtns.forEach((btn) => {
+      const isSelected = btn.dataset.punchMode === punchMode;
+      btn.classList.toggle('is-active', isSelected);
+      btn.setAttribute('aria-checked', String(isSelected));
+    });
+
+    if (isOut) {
+      el.smartBtnIcon.innerHTML = ICONS.stop;
+      el.smartBtnLabel.textContent = 'GEHEN';
+      el.smartBtnHint.textContent = active ? 'Tippen zum Beenden' : 'Gehen-Zeit erfassen';
+    } else {
+      el.smartBtnIcon.innerHTML = ICONS.play;
+      el.smartBtnLabel.textContent = 'KOMMEN';
+      el.smartBtnHint.textContent = active
+        ? 'Neue Schicht starten'
+        : todayCompletedCount > 0
+          ? 'Weitere Schicht starten'
+          : 'Tippen zum Starten';
+    }
+
+    if (active && !isOut) {
+      el.punchModeNote.textContent = `Hinweis: Schicht seit ${active.start} Uhr läuft noch.`;
+      el.punchModeNote.classList.remove('hidden');
+    } else if (!active && isOut) {
+      el.punchModeNote.textContent = 'Nicht eingestempelt – Kommen-Zeit wird beim Tippen ergänzt.';
+      el.punchModeNote.classList.remove('hidden');
+    } else {
+      el.punchModeNote.textContent = '';
+      el.punchModeNote.classList.add('hidden');
+    }
+  }
+
+  function setPunchMode(mode, withHaptic = false) {
+    if (mode !== 'in' && mode !== 'out') return;
+    punchMode = mode;
+    if (withHaptic) triggerHaptic(10);
+    renderPunchModeUI(
+      getActiveEntry(),
+      state.entries.filter((e) => e.date === toDateStr(new Date()) && e.end).length
+    );
   }
 
   function renderKPIsAndChart(now, active, todayCompletedNetMin) {
@@ -1060,55 +1102,91 @@
   }
 
   /* -------------------- PUNCH ACTION -------------------- */
-  function handleSmartPunch() {
-    const active = getActiveEntry();
-    const now = new Date();
-    animatePunchButton();
-    triggerHaptic(22);
+  function startNewEntry(now = new Date()) {
+    const entry = {
+      id: generateId(),
+      date: toDateStr(now),
+      start: toTimeStr(now),
+      end: null,
+      startTs: now.getTime(),
+      pauseOverride: null,
+      note: ''
+    };
+    state.entries.push(entry);
+    punchMode = 'out';
+    saveState();
+    renderAll();
+    showToast(`Eingestempelt um ${entry.start} Uhr`, 'success');
+  }
 
-    if (!active) {
-      const entry = {
-        id: generateId(),
-        date: toDateStr(now),
-        start: toTimeStr(now),
-        end: null,
-        startTs: now.getTime(),
-        pauseOverride: null,
-        note: ''
-      };
-      state.entries.push(entry);
-      saveState();
+  function finishActiveEntry(active, now = new Date(), silent = false) {
+    const todayStr = toDateStr(now);
+    let endTime = toTimeStr(now);
+    let crossDayHint = false;
+
+    if (active.date !== todayStr) {
+      endTime = '23:59';
+      crossDayHint = true;
+    } else if (timeToMinutes(endTime) < timeToMinutes(active.start)) {
+      endTime = active.start;
+    }
+
+    active.end = endTime;
+    active.startTs = null;
+    punchMode = 'in';
+    saveState();
+    const calc = calculateEntry(active);
+    if (!silent) {
       renderAll();
-      showToast(`Eingestempelt um ${entry.start} Uhr`, 'success');
-    } else {
-      const todayStr = toDateStr(now);
-      let endTime = toTimeStr(now);
-      let crossDayHint = false;
-
-      if (active.date !== todayStr) {
-        // Cross-day forgotten punch-out: cap at 23:59 on original day and let user adjust
-        endTime = '23:59';
-        crossDayHint = true;
-      } else if (timeToMinutes(endTime) < timeToMinutes(active.start)) {
-        endTime = active.start;
-      }
-
-      active.end = endTime;
-      active.startTs = null;
-      saveState();
-      const calc = calculateEntry(active);
-      renderAll();
-
       if (crossDayHint) {
         showToast('Schicht beendet (23:59) – bitte Zeit in Historie prüfen.', 'default');
       } else {
         showToast(`Ausgestempelt · ${formatGermanDecimal(calc.netHours)} Std. Netto`, 'success');
       }
     }
+    return calc;
+  }
+
+  function handleSmartPunch() {
+    const active = getActiveEntry();
+    const now = new Date();
+    animatePunchButton();
+    triggerHaptic(22);
+
+    if (punchMode === 'in') {
+      if (active) {
+        openConfirmModal(
+          'Schicht läuft bereits',
+          `Es läuft noch eine Schicht seit ${active.start} Uhr (${formatDateGerman(active.date)}). Möchtest du diese jetzt beenden und eine neue starten?`,
+          'Beenden & neu starten',
+          () => {
+            const stamp = new Date();
+            finishActiveEntry(active, stamp, true);
+            startNewEntry(stamp);
+          }
+        );
+        return;
+      }
+      startNewEntry(now);
+    } else {
+      // Manual GEHEN mode
+      if (!active) {
+        openEntryModal(null, {
+          date: toDateStr(now),
+          start: '',
+          end: toTimeStr(now),
+          title: 'Gehen erfassen',
+          focusField: 'start'
+        });
+        showToast('Bitte noch deine Kommen-Zeit ergänzen.');
+        return;
+      }
+      finishActiveEntry(active, now);
+    }
   }
 
   /* -------------------- ENTRY MODAL -------------------- */
-  function openEntryModal(entry = null) {
+  function openEntryModal(entry = null, preset = null) {
     editingEntryId = entry ? entry.id : null;
     el.entryFormError.classList.add('hidden');
     el.entryFormError.textContent = '';
@@ -1122,10 +1200,10 @@
       setModalPauseMode(getPauseModeFromOverride(entry.pauseOverride));
       el.entryDeleteWrap.classList.remove('hidden');
     } else {
-      el.entryModalTitle.textContent = 'Eintrag nachtragen';
-      el.entryDate.value = toDateStr(new Date());
-      el.entryStart.value = '08:00';
-      el.entryEnd.value = '16:00';
+      el.entryModalTitle.textContent = preset?.title || 'Eintrag nachtragen';
+      el.entryDate.value = preset?.date ?? toDateStr(new Date());
+      el.entryStart.value = preset?.start ?? '08:00';
+      el.entryEnd.value = preset?.end ?? '16:00';
       el.entryNote.value = '';
       setModalPauseMode('auto');
       el.entryDeleteWrap.classList.add('hidden');
@@ -1133,7 +1211,8 @@
 
     updateEntryPreview();
     el.entryModal.classList.remove('hidden');
-    setTimeout(() => el.entryDate.focus(), 60);
+    const targetInput = preset?.focusField === 'start' ? el.entryStart : el.entryDate;
+    setTimeout(() => targetInput.focus(), 60);
   }
 
   function closeEntryModal() {
@@ -1271,6 +1350,7 @@
       'Löschen',
       () => {
         state.entries = state.entries.filter((e) => e.id !== id);
+        punchMode = getActiveEntry() ? 'out' : 'in';
         saveState();
         closeEntryModal();
         renderAll();
@@ -1507,6 +1587,7 @@
     }
 
     pendingImportData = null;
+    punchMode = getActiveEntry() ? 'out' : 'in';
     el.importModal.classList.add('hidden');
     saveState();
     renderAll();
@@ -1514,6 +1595,9 @@
 
   /* -------------------- EVENT BINDINGS -------------------- */
   function bindEvents() {
+    el.punchModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setPunchMode(btn.dataset.punchMode, true));
+    });
     el.smartPunchBtn.addEventListener('click', handleSmartPunch);
     el.headerExportBtn.addEventListener('click', exportCsv);
     el.historyExportBtn.addEventListener('click', exportCsv);
@@ -1668,6 +1752,7 @@
         'Alles löschen',
         () => {
           state = createEmptyState();
+          punchMode = 'in';
           backupBannerDismissed = false;
           saveState();
           renderAll();

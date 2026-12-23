@@ -93,6 +93,16 @@
             <div class="hero-sub" id="heroSub">Regelzeit 7,00 Std. · Pause 1,00 Std.</div>
           </div>
 
+          <!-- Manual Mode Switch (KOMMEN / GEHEN) -->
+          <div class="punch-mode-wrap">
+            <div class="punch-mode-switch" role="radiogroup" aria-label="Buchungsart wählen">
+              <span class="punch-mode-thumb" id="punchModeThumb" aria-hidden="true"></span>
+              <button type="button" class="punch-mode-btn is-active" data-punch-mode="in" role="radio" aria-checked="true">KOMMEN</button>
+              <button type="button" class="punch-mode-btn" data-punch-mode="out" role="radio" aria-checked="false">GEHEN</button>
+            </div>
+            <p class="punch-mode-note hidden" id="punchModeNote"></p>
+          </div>
+
           <!-- Central Smart Button with Circular Progress Ring -->
           <div class="punch-stage">
             <svg class="progress-ring" viewBox="0 0 220 220" aria-hidden="true">

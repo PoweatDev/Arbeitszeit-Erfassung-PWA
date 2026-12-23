@@ -1,5 +1,5 @@
 /* Service Worker für Stechzeit PWA (Offline-First, GitHub Pages kompatibel) */
-const CACHE_NAME = 'stechzeit-cache-v1';
+const CACHE_NAME = 'stechzeit-cache-v2';
 
 const APP_ASSETS = [
   './',

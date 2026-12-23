@@ -425,6 +425,86 @@ code {
   margin-top: 2px;
 }
 
+/* Manual Mode Switch (KOMMEN / GEHEN) */
+.punch-mode-wrap {
+  width: 100%;
+  max-width: 248px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.punch-mode-switch {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.punch-mode-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 64, 0, 0.18);
+  border: 1px solid rgba(255, 64, 0, 0.42);
+  box-shadow: 0 2px 12px rgba(255, 64, 0, 0.22);
+  transition: transform 0.28s var(--ease-spring), background 0.25s ease, border-color 0.25s ease;
+  pointer-events: none;
+}
+
+.punch-mode-switch.is-out .punch-mode-thumb {
+  transform: translateX(100%);
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 64, 0, 0.5);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.hero-card.is-goal-reached .punch-mode-switch.is-out .punch-mode-thumb {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.48);
+  box-shadow: 0 2px 12px rgba(34, 197, 94, 0.2);
+}
+
+.punch-mode-btn {
+  position: relative;
+  z-index: 1;
+  min-height: 34px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: color 0.22s ease;
+}
+
+.punch-mode-btn.is-active {
+  color: #ffffff;
+}
+
+.punch-mode-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.punch-mode-note {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #fde68a;
+  line-height: 1.3;
+  animation: fadeIn 0.2s ease;
+}
+
 /* Smart Punch Button Stage */
 .punch-stage {
   position: relative;
@@ -508,8 +588,8 @@ code {
   outline-offset: 4px;
 }
 
-/* Active ("GEHEN") appearance */
-.hero-card.is-running .smart-btn {
+/* Button appearance follows selected manual mode ("GEHEN" = dark glass with glowing ring) */
+.hero-card.is-mode-out .smart-btn {
   background: linear-gradient(160deg, #212127 0%, #151519 100%);
   border-color: rgba(255, 64, 0, 0.65);
   box-shadow:
@@ -519,7 +599,7 @@ code {
     inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
-.hero-card.is-running .smart-btn:hover {
+.hero-card.is-mode-out .smart-btn:hover {
   border-color: var(--accent);
   box-shadow:
     0 18px 42px rgba(0, 0, 0, 0.56),
@@ -527,7 +607,7 @@ code {
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-.hero-card.is-goal-reached .smart-btn {
+.hero-card.is-goal-reached.is-mode-out .smart-btn {
   border-color: rgba(34, 197, 94, 0.65);
   box-shadow:
     0 14px 36px rgba(0, 0, 0, 0.52),
@@ -543,11 +623,11 @@ code {
   transition: transform 0.25s var(--ease-spring);
 }
 
-.hero-card.is-running .smart-btn__icon {
+.hero-card.is-mode-out .smart-btn__icon {
   color: var(--accent-light);
 }
 
-.hero-card.is-goal-reached .smart-btn__icon {
+.hero-card.is-goal-reached.is-mode-out .smart-btn__icon {
   color: var(--success);
 }
 
