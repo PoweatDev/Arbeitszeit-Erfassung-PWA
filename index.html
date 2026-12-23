@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0f11">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Minimalistische Mobile-First PWA zur Erfassung deiner Stechzeiten in Industriezeit. 100 % lokal und offline-fähig.">
+
+  <!-- iOS & Mobile Web App Meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stechzeit">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <title>Stechzeit – Arbeitszeit-Erfassung</title>
+
+  <!-- Icons & Manifest (relative paths for GitHub Pages) -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+
+  <!-- Typography: Inter (mit sauberem System-Fallback für Offline-Nutzung) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient-glow" id="ambientGlow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icon.svg" alt="" class="brand-icon" width="30" height="30">
+        <div class="brand-text">
+          <h1 class="brand-title">Stechzeit</h1>
+          <span class="brand-date" id="headerDate">Heute</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="headerExportBtn" title="CSV exportieren" aria-label="CSV exportieren">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span class="icon-btn-label">CSV</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Backup Warning Banner (> 7 Tage) -->
+    <div class="backup-banner hidden" id="backupBanner" role="status" aria-live="polite">
+      <div class="backup-banner-content">
+        <svg class="backup-banner-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <div class="backup-banner-text">
+          <strong id="backupBannerTitle">Backup empfohlen</strong>
+          <span id="backupBannerSubtitle">Letzte Sicherung ist älter als 7 Tage.</span>
+        </div>
+      </div>
+      <div class="backup-banner-actions">
+        <button type="button" class="chip-btn chip-btn--accent" id="backupBannerSaveBtn">Sichern</button>
+        <button type="button" class="chip-btn chip-btn--ghost" id="backupBannerDismissBtn" aria-label="Hinweis ausblenden">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main View Container -->
+    <main class="main-content">
+      <!-- ==================== VIEW: HEUTE ==================== -->
+      <section class="view view--active" id="viewToday" aria-label="Heutige Zeiterfassung">
+        <!-- Hero Smart Punch Card -->
+        <div class="glass-card hero-card" id="heroCard">
+          <div class="status-pill" id="statusPill">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="statusText">Bereit zum Einstempeln</span>
+          </div>
+
+          <div class="hero-readout">
+            <div class="hero-clock tabular" id="heroClock">00:00:00</div>
+            <div class="hero-decimal tabular" id="heroDecimal">0,00 <span>Std. Netto</span></div>
+            <div class="hero-sub" id="heroSub">Regelzeit 7,00 Std. · Pause 1,00 Std.</div>
+          </div>
+
+          <!-- Central Smart Button with Circular Progress Ring -->
+          <div class="punch-stage">
+            <svg class="progress-ring" viewBox="0 0 220 220" aria-hidden="true">
+              <circle class="progress-ring__track" cx="110" cy="110" r="100" />
+              <circle class="progress-ring__fill" id="progressRingFill" cx="110" cy="110" r="100" />
+            </svg>
+
+            <button type="button" class="smart-btn" id="smartPunchBtn" aria-live="polite">
+              <span class="smart-btn__ripple" id="smartBtnRipple" aria-hidden="true"></span>
+              <span class="smart-btn__icon" id="smartBtnIcon" aria-hidden="true"></span>
+              <span class="smart-btn__label" id="smartBtnLabel">KOMMEN</span>
+              <span class="smart-btn__hint" id="smartBtnHint">Tippen zum Starten</span>
+            </button>
+          </div>
+
+          <!-- Linear Progress Bar -->
+          <div class="hero-progress-wrap">
+            <div class="hero-progress-meta">
+              <span id="progressLabelLeft">Tagesfortschritt</span>
+              <span class="tabular" id="progressLabelRight">0,00 / 7,00 Std.</span>
+            </div>
+            <div class="progress-bar" role="progressbar" id="heroProgressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="progress-bar__fill" id="heroProgressFill"></div>
+            </div>
+          </div>
+
+          <!-- Forecast / Summary Info Strip -->
+          <div class="hero-info-grid">
+            <div class="hero-info-item">
+              <span class="hero-info-label" id="infoLeftLabel">Feierabend bei Start jetzt</span>
+              <strong class="hero-info-value tabular" id="infoLeftValue">--:-- Uhr</strong>
+              <span class="hero-info-meta" id="infoLeftMeta">inkl. 1,00 Std. Pause</span>
+            </div>
+            <div class="hero-info-divider" aria-hidden="true"></div>
+            <div class="hero-info-item">
+              <span class="hero-info-label" id="infoRightLabel">Noch bis Soll</span>
+              <strong class="hero-info-value tabular" id="infoRightValue">7,00 Std.</strong>
+              <span class="hero-info-meta" id="infoRightMeta">Soll: 7,00 Std.</span>
+            </div>
+          </div>
+
+          <!-- Active Entry Pause Toggle (shown when clocked in) -->
+          <div class="active-pause-row hidden" id="activePauseRow">
+            <label class="toggle-control" for="activePauseToggle">
+              <span class="toggle-text">
+                <strong id="activePauseTitle">Pause (1,00 Std.) einrechnen</strong>
+                <span id="activePauseHint">Automatisch ab 6,00 Std.</span>
+              </span>
+              <span class="toggle-switch">
+                <input type="checkbox" id="activePauseToggle">
+                <span class="toggle-slider"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Compact KPI Grid -->
+        <div class="kpi-grid">
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">Heute</span>
+            <strong class="kpi-value tabular" id="kpiTodayValue">0,00 Std.</strong>
+            <span class="kpi-meta tabular" id="kpiTodayMeta">Noch offen</span>
+          </div>
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">Diese Woche</span>
+            <strong class="kpi-value tabular" id="kpiWeekValue">0,00 Std.</strong>
+            <span class="kpi-meta tabular" id="kpiWeekMeta">0 Tage erfasst</span>
+          </div>
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">Dieser Monat</span>
+            <strong class="kpi-value tabular" id="kpiMonthValue">0,00 Std.</strong>
+            <span class="kpi-meta tabular" id="kpiMonthMeta">0 Tage erfasst</span>
+          </div>
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">Gleitzeit-Saldo</span>
+            <strong class="kpi-value tabular" id="kpiSaldoValue">0,00 Std.</strong>
+            <span class="kpi-meta" id="kpiSaldoMeta">Abgeschlossene Tage</span>
+          </div>
+        </div>
+
+        <!-- Weekly Mini Bar Chart -->
+        <div class="glass-card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Diese Woche</h2>
+              <p class="card-subtitle" id="weekChartSubtitle">Netto in Industriezeit</p>
+            </div>
+            <span class="target-legend tabular">Soll <span id="chartTargetLabel">7,00</span></span>
+          </div>
+          <div class="week-chart" id="weekChart" aria-label="Wochenübersicht"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW: HISTORIE ==================== -->
+      <section class="view" id="viewHistory" aria-label="Einträge und Historie">
+        <div class="section-toolbar">
+          <div class="filter-pills" role="tablist" aria-label="Zeitraum filtern">
+            <button type="button" class="filter-pill is-active" data-filter="all" role="tab" aria-selected="true">Alle</button>
+            <button type="button" class="filter-pill" data-filter="month" role="tab" aria-selected="false">Dieser Monat</button>
+            <button type="button" class="filter-pill" data-filter="prevMonth" role="tab" aria-selected="false">Letzter Monat</button>
+          </div>
+          <button type="button" class="btn btn--primary btn--sm" id="addEntryBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Eintrag
+          </button>
+        </div>
+
+        <!-- Period Summary Card -->
+        <div class="glass-card period-summary">
+          <div class="period-stat">
+            <span class="period-stat__label">Tage</span>
+            <strong class="period-stat__value tabular" id="historyDays">0</strong>
+          </div>
+          <div class="period-stat-divider" aria-hidden="true"></div>
+          <div class="period-stat">
+            <span class="period-stat__label">Netto gesamt</span>
+            <strong class="period-stat__value tabular" id="historyNetTotal">0,00 Std.</strong>
+          </div>
+          <div class="period-stat-divider" aria-hidden="true"></div>
+          <div class="period-stat">
+            <span class="period-stat__label">Saldo</span>
+            <strong class="period-stat__value tabular" id="historySaldoTotal">0,00 Std.</strong>
+          </div>
+        </div>
+
+        <!-- Entry List -->
+        <div class="history-list" id="historyList"></div>
+
+        <!-- Export Shortcut -->
+        <div class="history-footer">
+          <button type="button" class="btn btn--secondary btn--full" id="historyExportBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            CSV exportieren (Excel-Format)
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW: BACKUP & EINSTELLUNGEN ==================== -->
+      <section class="view" id="viewBackup" aria-label="Backup und Einstellungen">
+        <!-- Export Card -->
+        <div class="glass-card settings-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Export &amp; Sicherung</h2>
+              <p class="card-subtitle" id="backupStatusText">Noch kein Backup erstellt</p>
+            </div>
+            <span class="status-badge" id="backupStatusBadge">Offen</span>
+          </div>
+
+          <div class="btn-stack">
+            <button type="button" class="btn btn--primary btn--full" id="exportCsvBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="16" y2="17"/>
+              </svg>
+              CSV exportieren
+            </button>
+            <button type="button" class="btn btn--secondary btn--full" id="exportJsonBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              JSON-Backup herunterladen
+            </button>
+          </div>
+          <p class="hint-text">
+            CSV-Spalten: <code>Datum;Kommen;Gehen;Pause (Std);Netto (Industriezeit);Saldo (Industriezeit)</code> · UTF-8-BOM · Semikolon · deutsches Komma-Format.
+          </p>
+        </div>
+
+        <!-- Import Card -->
+        <div class="glass-card settings-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Backup wiederherstellen</h2>
+              <p class="card-subtitle">JSON- oder CSV-Datei lokal importieren</p>
+            </div>
+          </div>
+          <input type="file" id="importFileInput" accept=".json,.csv,application/json,text/csv" hidden>
+          <button type="button" class="btn btn--secondary btn--full" id="importBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            JSON / CSV importieren
+          </button>
+          <p class="hint-text">
+            Ideal bei Handywechsel oder geleertem Browser-Cache. Deine Datei verlässt dein Gerät nicht.
+          </p>
+        </div>
+
+        <!-- Settings Card -->
+        <div class="glass-card settings-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Arbeitszeit-Parameter</h2>
+              <p class="card-subtitle">Standardwerte in Industriezeit</p>
+            </div>
+            <button type="button" class="text-link-btn" id="resetSettingsBtn">Standard</button>
+          </div>
+
+          <div class="settings-grid">
+            <label class="field">
+              <span class="field-label">Soll / Tag (Std.)</span>
+              <input type="number" id="settingTarget" class="input tabular" min="0.25" max="16" step="0.25" inputmode="decimal">
+            </label>
+            <label class="field">
+              <span class="field-label">Pause (Std.)</span>
+              <input type="number" id="settingPause" class="input tabular" min="0" max="4" step="0.25" inputmode="decimal">
+            </label>
+            <label class="field field--full">
+              <span class="field-label">Auto-Pause ab Brutto-Arbeitszeit (Std.)</span>
+              <input type="number" id="settingThreshold" class="input tabular" min="0" max="12" step="0.25" inputmode="decimal">
+            </label>
+          </div>
+
+          <label class="toggle-control setting-toggle" for="settingReminder">
+            <span class="toggle-text">
+              <strong>Backup-Warnung nach 7 Tagen</strong>
+              <span>Erinnert dezent, wenn Daten älter sind</span>
+            </span>
+            <span class="toggle-switch">
+              <input type="checkbox" id="settingReminder">
+              <span class="toggle-slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <!-- PWA Install Card (shown when available or on iOS hint) -->
+        <div class="glass-card settings-card" id="installCard">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Als App installieren</h2>
+              <p class="card-subtitle" id="installSubtitle">Offline-fähig auf dem Startbildschirm nutzen</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn--primary btn--full hidden" id="installAppBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+              <line x1="12" y1="18" x2="12.01" y2="18"/>
+            </svg>
+            Zum Startbildschirm hinzufügen
+          </button>
+          <p class="hint-text" id="installHintText">
+            Öffne die Seite in Safari (iOS) über <strong>Teilen → Zum Home-Bildschirm</strong> oder in Chrome (Android) über <strong>Menü → App installieren</strong>.
+          </p>
+        </div>
+
+        <!-- Privacy & Storage Card -->
+        <div class="glass-card settings-card">
+          <div class="privacy-pill">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            100 % Lokal · Kein Tracking · Keine Server
+          </div>
+          <p class="hint-text" id="storageInfoText">0 Einträge · 0 KB lokal im Browser (localStorage)</p>
+          <button type="button" class="btn btn--danger-ghost btn--full" id="clearAllBtn">
+            Alle lokalen Daten löschen
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Floating Glass Navigation -->
+    <nav class="bottom-nav" aria-label="Hauptnavigation">
+      <button type="button" class="nav-item is-active" data-tab="today" aria-current="page">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <polyline points="12 7 12 12 15.5 14"/>
+        </svg>
+        <span>Heute</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="history">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="8" y1="6" x2="21" y2="6"/>
+          <line x1="8" y1="12" x2="21" y2="12"/>
+          <line x1="8" y1="18" x2="21" y2="18"/>
+          <line x1="3" y1="6" x2="3.01" y2="6"/>
+          <line x1="3" y1="12" x2="3.01" y2="12"/>
+          <line x1="3" y1="18" x2="3.01" y2="18"/>
+        </svg>
+        <span>Historie</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="backup">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12"/>
+          <path d="m8 11 4 4 4-4"/>
+          <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+        <span>Backup</span>
+        <span class="nav-badge hidden" id="navBackupBadge" aria-label="Backup empfohlen"></span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: EINTRAG BEARBEITEN / NEU ==================== -->
+  <div class="modal-backdrop hidden" id="entryModal" role="dialog" aria-modal="true" aria-labelledby="entryModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="entryModalTitle">Eintrag bearbeiten</h2>
+        <button type="button" class="icon-btn icon-btn--circle" id="entryModalCloseBtn" aria-label="Schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="entryForm" novalidate>
+        <div class="form-grid">
+          <label class="field field--full">
+            <span class="field-label">Datum</span>
+            <input type="date" id="entryDate" class="input tabular" required>
+          </label>
+          <label class="field">
+            <span class="field-label">Kommen (HH:MM)</span>
+            <input type="time" id="entryStart" class="input tabular" required>
+          </label>
+          <label class="field">
+            <span class="field-label">Gehen (HH:MM)</span>
+            <input type="time" id="entryEnd" class="input tabular">
+          </label>
+        </div>
+
+        <div class="field field--spaced">
+          <span class="field-label" id="pauseModeLabel">Pause (Standard: 1,00 Std.)</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="pauseModeLabel">
+            <button type="button" class="segmented__btn is-active" data-pause-mode="auto">Auto</button>
+            <button type="button" class="segmented__btn" data-pause-mode="on">Mit Pause</button>
+            <button type="button" class="segmented__btn" data-pause-mode="off">Ohne</button>
+          </div>
+        </div>
+
+        <label class="field field--spaced">
+          <span class="field-label">Notiz (optional)</span>
+          <input type="text" id="entryNote" class="input" maxlength="80" placeholder="z. B. Homeoffice, Außendienst …">
+        </label>
+
+        <!-- Live Calculation Preview -->
+        <div class="preview-box" id="entryPreviewBox">
+          <div class="preview-item">
+            <span>Brutto</span>
+            <strong class="tabular" id="prevGross">0,00 Std.</strong>
+          </div>
+          <div class="preview-item">
+            <span>Pause</span>
+            <strong class="tabular" id="prevPause">0,00 Std.</strong>
+          </div>
+          <div class="preview-item">
+            <span>Netto</span>
+            <strong class="tabular" id="prevNet">0,00 Std.</strong>
+          </div>
+          <div class="preview-item">
+            <span>Saldo</span>
+            <strong class="tabular" id="prevSaldo">0,00 Std.</strong>
+          </div>
+        </div>
+
+        <p class="form-error hidden" id="entryFormError" role="alert"></p>
+
+        <div class="sheet-actions">
+          <button type="button" class="btn btn--secondary" id="entryCancelBtn">Abbrechen</button>
+          <button type="submit" class="btn btn--primary" id="entrySaveBtn">Speichern</button>
+        </div>
+
+        <div class="sheet-danger hidden" id="entryDeleteWrap">
+          <button type="button" class="btn btn--danger-ghost btn--full" id="entryDeleteBtn">Eintrag löschen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: IMPORT VORSCHAU ==================== -->
+  <div class="modal-backdrop hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="importModalTitle">Backup importieren</h2>
+        <button type="button" class="icon-btn icon-btn--circle" id="importModalCloseBtn" aria-label="Schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <p class="sheet-copy" id="importModalSummary"></p>
+      <div class="btn-stack">
+        <button type="button" class="btn btn--primary btn--full" id="importMergeBtn">Zusammenführen (empfohlen)</button>
+        <button type="button" class="btn btn--danger-ghost btn--full" id="importReplaceBtn">Aktuelle Daten ersetzen</button>
+        <button type="button" class="btn btn--secondary btn--full" id="importCancelBtn">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BESTÄTIGUNG (Z.B. ALLES LÖSCHEN) ==================== -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="confirmModalTitle">Wirklich löschen?</h2>
+      </div>
+      <p class="sheet-copy" id="confirmModalText"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn--secondary" id="confirmCancelBtn">Abbrechen</button>
+        <button type="button" class="btn btn--danger" id="confirmOkBtn">Löschen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

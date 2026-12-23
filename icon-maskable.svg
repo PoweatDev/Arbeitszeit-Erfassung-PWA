@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Stechzeit App-Icon (Maskable)">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="28%" r="60%">
+      <stop offset="0%" stop-color="#ff4000" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#ff4000" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#0f0f11" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b35"/>
+      <stop offset="55%" stop-color="#ff4000"/>
+      <stop offset="100%" stop-color="#d93200"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#19191d"/>
+      <stop offset="100%" stop-color="#0c0c0e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed background for maskable safe zone -->
+  <rect x="0" y="0" width="512" height="512" fill="url(#bg)"/>
+  <rect x="0" y="0" width="512" height="512" fill="url(#glow)"/>
+
+  <!-- Clock positioned inside 80% safe zone -->
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="24"/>
+  <circle
+    cx="256" cy="256" r="118"
+    fill="none"
+    stroke="url(#accent)"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-dasharray="648 760"
+    transform="rotate(-90 256 256)"/>
+
+  <line x1="256" y1="256" x2="256" y2="192" stroke="#f5f5f7" stroke-width="17" stroke-linecap="round"/>
+  <line x1="256" y1="256" x2="308" y2="286" stroke="#f5f5f7" stroke-width="15" stroke-linecap="round"/>
+
+  <circle cx="256" cy="256" r="19" fill="#0f0f11"/>
+  <circle cx="256" cy="256" r="11" fill="#ff4000"/>
+</svg>
