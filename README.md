@@ -5,7 +5,7 @@ Minimalistische, moderne Mobile-First Progressive Web App zur Erfassung von Stec
 ## Features
 
 - **Dark Mode & Glassmorphism:** Tiefes Anthrazit (`#0f0f11`), feine Glas-Karten, kräftiges Orange (`#ff4000`), `Inter`-Typografie mit `tabular-nums` und saubere Micro-Animationen.
-- **Smart-Button mit manuellem Umschalter (`KOMMEN` / `GEHEN`):** Manuelle Wahl zwischen Kommen und Gehen per Segmented-Switch direkt über dem Button, inkl. Live-Sekundenuhr, Netto-Industriezeit, Fortschrittsring und **Feierabend-Prognose** inkl. fester Pause.
+- **Smart-Button mit Schieberegler (`KOMMEN` / `GEHEN`):** Ziehbarer und antippbarer Schieberegler direkt über dem Button, inkl. Live-Sekundenuhr, Netto-Industriezeit, Fortschrittsring und **Feierabend-Prognose** inkl. fester Pause.
 - **Industriezeit-Logik:**
   - Standard-Soll: `7,00 Std.` pro Tag
   - Feste Pause: `1,00 Std.` täglich (automatisch ab `6,00 Std.` Brutto – per Toggle/Checkbox direkt im Tageseintrag anpassbar)

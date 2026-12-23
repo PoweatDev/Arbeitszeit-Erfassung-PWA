@@ -70,8 +70,8 @@
     heroClock: document.getElementById('heroClock'),
     heroDecimal: document.getElementById('heroDecimal'),
     heroSub: document.getElementById('heroSub'),
-    punchModeSwitch: document.querySelector('.punch-mode-switch'),
-    punchModeBtns: document.querySelectorAll('[data-punch-mode]'),
+    punchModeSlider: document.getElementById('punchModeSlider'),
+    punchModeThumb: document.getElementById('punchModeThumb'),
     punchModeNote: document.getElementById('punchModeNote'),
     progressRingFill: document.getElementById('progressRingFill'),
     smartPunchBtn: document.getElementById('smartPunchBtn'),
@@ -784,12 +784,13 @@
   function renderPunchModeUI(active, todayCompletedCount) {
     const isOut = punchMode === 'out';
     el.heroCard.classList.toggle('is-mode-out', isOut);
-    el.punchModeSwitch.classList.toggle('is-out', isOut);
-    el.punchModeBtns.forEach((btn) => {
-      const isSelected = btn.dataset.punchMode === punchMode;
-      btn.classList.toggle('is-active', isSelected);
-      btn.setAttribute('aria-checked', String(isSelected));
-    });
+    if (el.punchModeSlider) {
+      el.punchModeSlider.classList.toggle('is-out', isOut);
+      el.punchModeSlider.setAttribute('aria-checked', String(isOut));
+      if (!el.punchModeSlider.classList.contains('is-dragging') && el.punchModeThumb) {
+        el.punchModeThumb.style.transform = '';
+      }
+    }
 
     if (isOut) {
       el.smartBtnIcon.innerHTML = ICONS.stop;
@@ -819,12 +820,93 @@
 
   function setPunchMode(mode, withHaptic = false) {
     if (mode !== 'in' && mode !== 'out') return;
+    if (punchMode !== mode && withHaptic) triggerHaptic(12);
     punchMode = mode;
-    if (withHaptic) triggerHaptic(10);
+    if (el.punchModeThumb) el.punchModeThumb.style.transform = '';
     renderPunchModeUI(
       getActiveEntry(),
       state.entries.filter((e) => e.date === toDateStr(new Date()) && e.end).length
     );
+  }
+
+  function bindModeSlider() {
+    const slider = el.punchModeSlider;
+    const thumb = el.punchModeThumb;
+    if (!slider || !thumb) return;
+
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startOffsetPx = 0;
+    let currentOffsetPx = 0;
+    let maxOffsetPx = 0;
+
+    const getTrackMax = () => {
+      const track = slider.querySelector('.mode-slider__track');
+      return track ? track.getBoundingClientRect().width / 2 : 120;
+    };
+
+    slider.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      maxOffsetPx = getTrackMax();
+      startOffsetPx = punchMode === 'out' ? maxOffsetPx : 0;
+      currentOffsetPx = startOffsetPx;
+      slider.classList.add('is-dragging');
+      if (slider.setPointerCapture) {
+        try { slider.setPointerCapture(e.pointerId); } catch {}
+      }
+    });
+
+    slider.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      if (Math.abs(dx) > 5) moved = true;
+      currentOffsetPx = Math.max(0, Math.min(maxOffsetPx, startOffsetPx + dx));
+      thumb.style.transform = `translateX(${currentOffsetPx}px)`;
+      // Live preview highlight while dragging across center
+      slider.classList.toggle('is-out', currentOffsetPx >= maxOffsetPx / 2);
+    });
+
+    const endDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      slider.classList.remove('is-dragging');
+      thumb.style.transform = '';
+
+      if (moved) {
+        const nextMode = currentOffsetPx >= maxOffsetPx / 2 ? 'out' : 'in';
+        setPunchMode(nextMode, true);
+      } else {
+        // Simple tap: if user tapped left/right half explicitly, jump to that side; otherwise toggle
+        const rect = slider.getBoundingClientRect();
+        if (rect && rect.width > 0 && typeof e.clientX === 'number') {
+          const tappedRight = e.clientX >= rect.left + rect.width / 2;
+          setPunchMode(tappedRight ? 'out' : 'in', true);
+        } else {
+          setPunchMode(punchMode === 'in' ? 'out' : 'in', true);
+        }
+      }
+    };
+
+    slider.addEventListener('pointerup', endDrag);
+    slider.addEventListener('pointercancel', endDrag);
+
+    // Keyboard accessibility (Space / Enter / ArrowLeft / ArrowRight)
+    slider.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setPunchMode('in', true);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setPunchMode('out', true);
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        setPunchMode(punchMode === 'in' ? 'out' : 'in', true);
+      }
+    });
   }
 
   function renderKPIsAndChart(now, active, todayCompletedNetMin) {
@@ -1595,9 +1677,7 @@
 
   /* -------------------- EVENT BINDINGS -------------------- */
   function bindEvents() {
-    el.punchModeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => setPunchMode(btn.dataset.punchMode, true));
-    });
+    bindModeSlider();
     el.smartPunchBtn.addEventListener('click', handleSmartPunch);
     el.headerExportBtn.addEventListener('click', exportCsv);
     el.historyExportBtn.addEventListener('click', exportCsv);

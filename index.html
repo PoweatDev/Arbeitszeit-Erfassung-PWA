@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=3">
 </head>
 <body>
   <div class="ambient-glow" id="ambientGlow" aria-hidden="true"></div>
@@ -93,12 +93,28 @@
             <div class="hero-sub" id="heroSub">Regelzeit 7,00 Std. · Pause 1,00 Std.</div>
           </div>
 
-          <!-- Manual Mode Switch (KOMMEN / GEHEN) -->
+          <!-- Manual Mode Slider (Schieberegler KOMMEN / GEHEN) -->
           <div class="punch-mode-wrap">
-            <div class="punch-mode-switch" role="radiogroup" aria-label="Buchungsart wählen">
-              <span class="punch-mode-thumb" id="punchModeThumb" aria-hidden="true"></span>
-              <button type="button" class="punch-mode-btn is-active" data-punch-mode="in" role="radio" aria-checked="true">KOMMEN</button>
-              <button type="button" class="punch-mode-btn" data-punch-mode="out" role="radio" aria-checked="false">GEHEN</button>
+            <div
+              class="mode-slider"
+              id="punchModeSlider"
+              role="switch"
+              tabindex="0"
+              aria-checked="false"
+              aria-label="Modus umschalten: KOMMEN oder GEHEN">
+              <div class="mode-slider__track">
+                <span class="mode-slider__thumb" id="punchModeThumb" aria-hidden="true">
+                  <span class="mode-slider__grip"></span>
+                </span>
+                <span class="mode-slider__option mode-slider__option--in" data-punch-mode="in">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
+                  KOMMEN
+                </span>
+                <span class="mode-slider__option mode-slider__option--out" data-punch-mode="out">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+                  GEHEN
+                </span>
+              </div>
             </div>
             <p class="punch-mode-note hidden" id="punchModeNote"></p>
           </div>
@@ -528,6 +544,6 @@
   <!-- Toast Container -->
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=3" defer></script>
 </body>
 </html>

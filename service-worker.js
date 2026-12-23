@@ -1,11 +1,11 @@
-/* Service Worker für Stechzeit PWA (Offline-First, GitHub Pages kompatibel) */
-const CACHE_NAME = 'stechzeit-cache-v2';
+/* Service Worker für Stechzeit PWA (Network-First mit Offline-Fallback) */
+const CACHE_NAME = 'stechzeit-cache-v3';
 
 const APP_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=3',
+  './app.js?v=3',
   './manifest.json',
   './icon.svg',
   './icon-maskable.svg',
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Google Fonts: stale-while-revalidate (falls online geladen, offline gecacht)
+  // Google Fonts: stale-while-revalidate
   if (url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
@@ -78,7 +78,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Statische App-Dateien: Cache-First mit Hintergrund-Aktualisierung
+  // App-Assets (HTML, CSS, JS): Network-First, damit HTML/CSS/JS nach Updates nie auseinanderlaufen
+  if (/\.(html|css|js|json)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Icons / Bilder: Cache-First mit Netzwerk-Fallback
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
@@ -88,8 +104,7 @@ self.addEventListener('fetch', (event) => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           return response;
-        })
-        .catch(() => caches.match('./index.html'));
+        });
     })
   );
 });
